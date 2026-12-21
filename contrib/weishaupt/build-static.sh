@@ -1,6 +1,8 @@
 #!/bin/sh
 # Build a static ebusd binary (with MQTT, without TLS/KNX) in an Alpine container and run the unit tests.
-# Usage: docker run --rm -v "$PWD":/src:ro -v "$PWD/out":/out alpine:3.20 sh /src/contrib/weishaupt/build-static.sh
+# Usage: docker run --rm -v "$PWD":/src:ro -v "$PWD/out":/out [-e GIT_REVISION=<rev>] alpine:3.20 sh /src/contrib/weishaupt/build-static.sh
+# GIT_REVISION: the revision ebusd reports after its version (the source is copied without .git, so git
+# describe cannot give it); without it, the build reports "dev".
 # Output: /out/ebusd-<arch> and /out/sha256-<arch>.txt with <arch> as used by Home Assistant (aarch64, amd64).
 set -e
 MOSQUITTO_VERSION=v2.0.18
@@ -20,6 +22,7 @@ cmake .. -DWITH_STATIC_LIBRARIES=ON -DWITH_SHARED_LIBRARIES=OFF -DWITH_TLS=OFF -
 make -j"$(nproc)" >/dev/null && make install >/dev/null
 ln -s /usr/local/lib/libmosquitto_static.a /usr/local/lib/libmosquitto.a
 
+export GIT_REVISION="${GIT_REVISION:-dev}"
 mkdir /tmp/ebusd && tar -C /src --exclude=.git -cf - . | tar -C /tmp/ebusd -xf -
 cd /tmp/ebusd
 ./autogen.sh >/dev/null 2>&1 || autoreconf -fi >/dev/null
@@ -31,6 +34,7 @@ make -j"$(nproc)" >/dev/null
 (cd src/lib/ebus/test && make >/dev/null && ./test_filereader >/dev/null && ./test_data >/dev/null \
   && ./test_message >/dev/null && ./test_symbol >/dev/null)
 ./src/ebusd/ebusd --version
+./src/ebusd/ebusd --version | grep -qF ".$GIT_REVISION"
 ./src/ebusd/ebusd --help | grep -q mqtthost
 
 mkdir -p /out

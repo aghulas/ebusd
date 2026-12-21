@@ -26,7 +26,12 @@ jobs:
       - name: build and test
         run: |
           mkdir out
-          docker run --rm -v "$PWD":/src:ro -v "$PWD/out":/out alpine:3.20 sh /src/contrib/weishaupt/build-static.sh
+          # revision reported after the version: "weishaupt.N" for a tag vX.Y-weishaupt.N, else the commit
+          case "$GITHUB_REF" in
+            refs/tags/*) REV="${GITHUB_REF_NAME#v*-}" ;;
+            *) REV="g${GITHUB_SHA::7}" ;;
+          esac
+          docker run --rm -e GIT_REVISION="$REV" -v "$PWD":/src:ro -v "$PWD/out":/out alpine:3.20 sh /src/contrib/weishaupt/build-static.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ebusd-${{ matrix.arch }}
